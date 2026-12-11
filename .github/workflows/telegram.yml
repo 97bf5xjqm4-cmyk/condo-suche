@@ -1,7 +1,7 @@
-# Meldet neue Inserate der Condo-Suche in der Telegram-Gruppe.
+# Meldet neue Inserate der Condo-Suche per Telegram (seit 11.12.2026 nur an Toby; Gruppen-Nummer liegt in telegram-gruppe.txt).
 # Auslöser: die tägliche Suche ändert meldung.txt (nur bei neuen Inseraten/Änderungen).
 # Der Bot-Schlüssel liegt als Geheimnis TELEGRAM_TOKEN im Repo (Settings → Secrets and variables → Actions).
-# Die Gruppen-Nummer wird beim ersten Lauf automatisch gesucht und in telegram-chat.txt abgelegt (ohne Schlüssel nutzlos).
+# Die Empfänger-Nummer wird beim ersten Lauf automatisch gesucht (letzter privater Chat mit dem Bot) und in telegram-chat.txt abgelegt (ohne Schlüssel nutzlos).
 name: Telegram-Meldung
 on:
   push:
@@ -31,8 +31,8 @@ jobs:
           if [ -z "$CHAT" ]; then
             U="$(curl -s "$API/getUpdates")"
             echo "::notice::Bot-Pruefung: Bot=@$(curl -s "$API/getMe" | jq -r .result.username), ok=$(echo "$U" | jq -r .ok), Updates=$(echo "$U" | jq '.result|length'), Arten=$(echo "$U" | jq -c '[.result[]|keys[]|select(.!="update_id")]|unique'), Chat-Typen=$(echo "$U" | jq -c '[.result[]|(.message.chat // .my_chat_member.chat // .channel_post.chat // .edited_message.chat)|select(.)|.type]|unique'), Webhook=$(curl -s "$API/getWebhookInfo" | jq -r '.result.url|length')"
-            CHAT="$(echo "$U" | jq -r '[.result[] | (.message.chat // .my_chat_member.chat // .edited_message.chat) | select(.) | select(.type=="group" or .type=="supergroup")] | last | .id // empty')"
-            if [ -z "$CHAT" ]; then echo "::error::Gruppe nicht gefunden. Bot in die Gruppe aufnehmen, dort eine Nachricht schreiben, dann neu starten."; exit 1; fi
+            CHAT="$(echo "$U" | jq -r '[.result[] | (.message.chat // .my_chat_member.chat // .edited_message.chat) | select(.) | select(.type=="private")] | last | .id // empty')"
+            if [ -z "$CHAT" ]; then echo "::error::Privater Chat nicht gefunden. Toby muss dem Bot @Condo_suche_bot zuerst /start schreiben, dann neu starten."; exit 1; fi
             echo "$CHAT" > telegram-chat.txt; NEUCHAT=1
           fi
           if [ "$EVENT" = "push" ] && git diff --name-only "$BEFORE" HEAD 2>/dev/null | grep -qx meldung.txt; then
@@ -49,5 +49,5 @@ jobs:
           echo "Gesendet."
           if [ "${NEUCHAT:-0}" = "1" ]; then
             git config user.email noreply@anthropic.com; git config user.name Claude
-            git add telegram-chat.txt; git commit -m "Telegram-Gruppe hinterlegt"; git push
+            git add telegram-chat.txt; git commit -m "Telegram-Empfänger hinterlegt"; git push
           fi
